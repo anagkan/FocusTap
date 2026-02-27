@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">FocusTap</string>
+    <string name="accessibility_service_description">This service monitors app launches to block selected apps during your focus sessions.</string>
+    <string name="widget_description">Shows your active blocking session and time remaining</string>
+</resources>

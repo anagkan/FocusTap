@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- TODO: Before production release, re-enable backup for user data but exclude sessions
+         - INCLUDE: custom messages, blocked apps list, NFC cards
+         - EXCLUDE: active sessions (block_session key)
+         This requires more granular backup rules or restructuring SharedPreferences
+    -->
+
+    <!-- Currently excluding all SharedPreferences for cleaner development -->
+    <exclude domain="sharedpref" path="."/>
+</full-backup-content>

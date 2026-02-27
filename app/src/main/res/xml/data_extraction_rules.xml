@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!-- TODO: Before production release, re-enable backup for user data but exclude sessions
+         - INCLUDE: custom messages, blocked apps list, NFC cards
+         - EXCLUDE: active sessions (block_session key)
+
+         Option 1: Split into separate SharedPreferences files:
+           - FocusTap_UserData (backed up) - messages, apps, cards
+           - FocusTap_Sessions (not backed up) - active sessions
+
+         Option 2: Use more granular backup rules if Android supports key-level exclusion
+    -->
+
+    <cloud-backup>
+        <!-- Currently excluding all SharedPreferences for cleaner development -->
+        <exclude domain="sharedpref" path="."/>
+    </cloud-backup>
+    <device-transfer>
+        <!-- Currently excluding all SharedPreferences for cleaner development -->
+        <exclude domain="sharedpref" path="."/>
+    </device-transfer>
+</data-extraction-rules>
