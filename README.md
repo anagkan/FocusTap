@@ -1,5 +1,7 @@
 # FocusTap
 
+**I will add pictures soon**
+
 A digital wellness Android app that blocks distracting apps during focus sessions, with an NFC-based Hard Mode for serious commitment.
 
 At some point during October/November 2025, I was getting a lot of ads for productivity apps with this exact premise. They, however, were charging $$ for what was essentially a premium NFC tag. This app does pretty much exactly what they do using any NFC tag.
@@ -39,7 +41,7 @@ FocusTap requires several sensitive permissions to function:
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/<your-username>/FocusTap.git
+   git clone https://github.com/anagkan/FocusTap.git
    ```
 2. Open the project in Android Studio (Ladybug or newer recommended)
 3. Sync Gradle and build the project
