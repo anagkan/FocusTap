@@ -78,10 +78,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        android.util.Log.d("MainActivity", "========== onCreate called ==========")
-        android.util.Log.d("MainActivity", "isTaskRoot: $isTaskRoot")
-        android.util.Log.d("MainActivity", "Intent: ${intent?.action}")
-
         // Enable edge-to-edge display
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
 
@@ -94,23 +90,6 @@ class MainActivity : ComponentActivity() {
 
         prefsManager = PreferencesManager(this)
 
-        // Debug: Check what's in prefs on startup
-        try {
-            android.util.Log.e("MainActivity", "========== APP STARTUP ==========")
-            android.util.Log.e("MainActivity", "First launch: ${prefsManager.isFirstLaunch()}")
-            val startupSession = prefsManager.getBlockSession()
-            android.util.Log.e("MainActivity", "Session exists: ${startupSession != null}")
-            if (startupSession != null) {
-                android.util.Log.e("MainActivity", "Session active: ${startupSession.isActive}")
-                android.util.Log.e("MainActivity", "Session end time: ${startupSession.endTime}")
-                android.util.Log.e("MainActivity", "Current time: ${System.currentTimeMillis()}")
-                android.util.Log.e("MainActivity", "Is expired: ${System.currentTimeMillis() > startupSession.endTime}")
-            }
-            android.util.Log.e("MainActivity", "Registered cards: ${prefsManager.getRegisteredCards().size}")
-        } catch (e: Exception) {
-            android.util.Log.e("MainActivity", "Error in startup logging", e)
-        }
-
         // Clear any expired or orphaned sessions on startup
         val session = prefsManager.getBlockSession()
         val hasCards = prefsManager.isTagRegistered()
@@ -118,23 +97,16 @@ class MainActivity : ComponentActivity() {
         // If no cards registered but there's any data (session, messages, etc), clear everything
         if (!hasCards) {
             if (session != null) {
-                android.util.Log.d("MainActivity", "Clearing orphaned session (no cards registered)")
                 prefsManager.clearBlockSession()
                 WidgetUpdateService.updateWidgets(this)
             }
         } else if (session != null) {
-            // Has cards, check if session is expired or service is not running
-            val remainingMs = session.endTime - System.currentTimeMillis()
-            val remainingMinutes = remainingMs / 1000 / 60
             val isServiceEnabled = isAccessibilityServiceEnabled()
 
             if (System.currentTimeMillis() > session.endTime) {
-                android.util.Log.d("MainActivity", "Clearing expired session on startup")
                 prefsManager.clearBlockSession()
                 WidgetUpdateService.updateWidgets(this)
             } else if (session.isActive && !isServiceEnabled) {
-                // Active session but accessibility service is not running (force-stopped or disabled)
-                android.util.Log.d("MainActivity", "Clearing session - accessibility service not running (app may have been force-stopped)")
                 prefsManager.clearBlockSession()
                 WidgetUpdateService.updateWidgets(this)
                 Toast.makeText(
@@ -142,8 +114,6 @@ class MainActivity : ComponentActivity() {
                     "⚠️ Session cleared: Accessibility service was disabled",
                     Toast.LENGTH_LONG
                 ).show()
-            } else {
-                android.util.Log.d("MainActivity", "Session still active - remaining: $remainingMinutes minutes")
             }
         }
 
@@ -177,9 +147,6 @@ class MainActivity : ComponentActivity() {
             null,
             null
         )
-        android.util.Log.d("MainActivity", "========== onResume: NFC foreground dispatch enabled ==========")
-        android.util.Log.d("MainActivity", "Current intent action: ${intent?.action}")
-
         // Trigger UI refresh to update permission states
         uiRefreshTrigger.value++
     }
@@ -188,20 +155,17 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         // Disable foreground dispatch when app goes to background
         nfcAdapter?.disableForegroundDispatch(this)
-        android.util.Log.d("MainActivity", "NFC foreground dispatch disabled")
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        android.util.Log.d("MainActivity", "onNewIntent called with action: ${intent.action}")
         handleNfcIntentIfPresent(intent)
     }
 
     private fun handleNfcIntentIfPresent(intent: Intent) {
         // Prevent processing the same intent multiple times
         if (intent == lastProcessedIntent) {
-            android.util.Log.d("MainActivity", "Skipping duplicate intent")
             return
         }
 
@@ -225,11 +189,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleNfcIntent(nfcIntent: Intent = intent) {
-        android.util.Log.d("MainActivity", "========== NFC Intent received! ==========")
-        android.util.Log.d("MainActivity", "Intent action: ${nfcIntent.action}")
-
         val tagId = getTagId(nfcIntent)
-        android.util.Log.d("MainActivity", "Tag ID: $tagId")
 
         if (tagId == null) {
             Toast.makeText(this, "Unable to read NFC tag", Toast.LENGTH_SHORT).show()
@@ -238,8 +198,6 @@ class MainActivity : ComponentActivity() {
 
         // Check if we're waiting for NFC card registration
         if (isWaitingForNfcRegistration) {
-            android.util.Log.d("MainActivity", "Registering new tag")
-
             // Check if this card is already registered
             val existingCard = prefsManager.getRegisteredCards().find { it.tagId == tagId }
             if (existingCard != null) {
@@ -263,20 +221,14 @@ class MainActivity : ComponentActivity() {
 
         // If no tags are registered and we're not waiting for registration, ignore the tap
         if (!prefsManager.isTagRegistered()) {
-            android.util.Log.d("MainActivity", "No tags registered, ignoring tap")
             return
         }
 
         // Verify this is one of the registered tags
         if (!prefsManager.isTagIdRegistered(tagId)) {
-            android.util.Log.d("MainActivity", "Tag ID not registered: $tagId")
             Toast.makeText(this, "This NFC card is not registered!", Toast.LENGTH_LONG).show()
             return
         }
-
-        android.util.Log.d("MainActivity", "Tag verified, proceeding...")
-
-        android.util.Log.d("MainActivity", "Tag verified, checking for active session...")
 
         // Check if there's already an active session
         val existingSession = prefsManager.getBlockSession()
@@ -286,13 +238,7 @@ class MainActivity : ComponentActivity() {
             val isHardMode = remaining > 24L * 60 * 60 * 1000
 
             if (isHardMode) {
-                // Hard Mode: Allow ending via NFC
-                android.util.Log.d("MainActivity", "Ending Hard Mode session via NFC tap")
                 prefsManager.clearBlockSession()
-
-                // Verify session was cleared
-                val verifyCleared = prefsManager.getBlockSession()
-                android.util.Log.d("MainActivity", "Session after clear: ${verifyCleared}")
 
                 Toast.makeText(
                     this,
@@ -303,7 +249,6 @@ class MainActivity : ComponentActivity() {
                 // Force UI refresh
                 runOnUiThread {
                     uiRefreshTrigger.value++
-                    android.util.Log.d("MainActivity", "UI refresh triggered, new value: ${uiRefreshTrigger.value}")
                 }
 
                 // Update widget
@@ -311,13 +256,10 @@ class MainActivity : ComponentActivity() {
 
                 // Bring MainActivity to front if it's not already
                 if (!isTaskRoot) {
-                    android.util.Log.d("MainActivity", "Not task root, finishing this instance")
                     finish()
                 }
                 return
             } else {
-                // Regular timed session: Don't allow early ending
-                android.util.Log.d("MainActivity", "Timed session active, cannot end early")
                 Toast.makeText(
                     this,
                     "⏱️ Timed session active! Wait for it to expire.\nTime remaining: ${formatRemainingTime(remaining)}",
@@ -327,8 +269,6 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // No active session, proceed to start a new one
-        android.util.Log.d("MainActivity", "No active session, checking permissions...")
         if (!hasUsageStatsPermission()) {
             Toast.makeText(this, "Please grant Usage Access permission first", Toast.LENGTH_LONG).show()
             requestUsageStatsPermission()
@@ -355,12 +295,6 @@ class MainActivity : ComponentActivity() {
         val blockedApps = prefsManager.getBlockedApps()
         val endTime = System.currentTimeMillis() + durationMillis
 
-        android.util.Log.d("MainActivity", "========== STARTING BLOCK SESSION ==========")
-        android.util.Log.d("MainActivity", "Blocked apps: ${blockedApps.joinToString(", ")}")
-        android.util.Log.d("MainActivity", "Duration: ${durationMillis / 1000 / 60} minutes")
-        android.util.Log.d("MainActivity", "End time: $endTime")
-        android.util.Log.d("MainActivity", "Current time: ${System.currentTimeMillis()}")
-
         val session = BlockSession(
             blockedApps = blockedApps,
             endTime = endTime,
@@ -369,19 +303,9 @@ class MainActivity : ComponentActivity() {
 
         prefsManager.saveBlockSession(session)
 
-        // Verify it was saved
-        val savedSession = prefsManager.getBlockSession()
-        android.util.Log.d("MainActivity", "Session saved: ${savedSession != null}")
-        if (savedSession != null) {
-            android.util.Log.d("MainActivity", "Saved session - Active: ${savedSession.isActive}, Apps: ${savedSession.blockedApps.size}, EndTime: ${savedSession.endTime}")
-            android.util.Log.d("MainActivity", "Blocked app list: ${savedSession.blockedApps.joinToString(", ")}")
-        } else {
-            android.util.Log.e("MainActivity", "ERROR: Session was NOT saved!")
-        }
-
         Toast.makeText(
             this,
-            "Block session started! ${blockedApps.size} apps blocked.\nCheck logcat for details.",
+            "Block session started! ${blockedApps.size} apps blocked.",
             Toast.LENGTH_LONG
         ).show()
 
@@ -784,11 +708,6 @@ class MainActivity : ComponentActivity() {
                     if (currentSession != null && currentSession.isActive && System.currentTimeMillis() < currentSession.endTime) {
                         val updatedSession = currentSession.copy(blockedApps = selectedApps)
                         prefsManager.saveBlockSession(updatedSession)
-                        android.util.Log.d("MainActivity", "Updated session with ${selectedApps.size} apps: ${selectedApps.joinToString(", ")}")
-
-                        // Verify it was saved
-                        val verifySession = prefsManager.getBlockSession()
-                        android.util.Log.d("MainActivity", "Verified session has ${verifySession?.blockedApps?.size} apps")
                     }
 
                     showAppSelection = false

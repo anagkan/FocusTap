@@ -44,8 +44,6 @@ class BlockScreenActivity : ComponentActivity() {
             override fun run() {
                 val session = prefsManager.getBlockSession()
                 if (session == null || !session.isActive || System.currentTimeMillis() > session.endTime) {
-                    // Session ended, close this activity
-                    android.util.Log.d("BlockScreenActivity", "Session ended, closing block screen")
                     finish()
                 } else {
                     // Check again in 500ms

@@ -20,33 +20,18 @@ class PreferencesManager(context: Context) {
 
     fun saveBlockSession(session: BlockSession?) {
         if (session == null) {
-            android.util.Log.d("PreferencesManager", "Clearing session")
             prefs.edit().remove("block_session").apply()
         } else {
-            android.util.Log.d("PreferencesManager", "Saving session: Active=${session.isActive}, Apps=${session.blockedApps.size}, EndTime=${session.endTime}")
-            android.util.Log.d("PreferencesManager", "Apps to save: ${session.blockedApps.joinToString(", ")}")
             val json = gson.toJson(session)
-            android.util.Log.d("PreferencesManager", "Session JSON: $json")
             prefs.edit().putString("block_session", json).apply()
-
-            // Verify it was saved
-            val saved = prefs.getString("block_session", null)
-            android.util.Log.d("PreferencesManager", "Verified saved JSON: $saved")
         }
     }
 
     fun getBlockSession(): BlockSession? {
         val json = prefs.getString("block_session", null) ?: return null
-        android.util.Log.d("PreferencesManager", "Loading session JSON: $json")
         return try {
-            val session = gson.fromJson(json, BlockSession::class.java)
-            android.util.Log.d("PreferencesManager", "Loaded session: Active=${session?.isActive}, Apps=${session?.blockedApps?.size}, EndTime=${session?.endTime}")
-            if (session != null) {
-                android.util.Log.d("PreferencesManager", "Blocked apps: ${session.blockedApps.joinToString(", ")}")
-            }
-            session
+            gson.fromJson(json, BlockSession::class.java)
         } catch (e: Exception) {
-            android.util.Log.e("PreferencesManager", "Error loading session", e)
             null
         }
     }
@@ -163,12 +148,10 @@ class PreferencesManager(context: Context) {
             if (sessionJson != null) {
                 val session = gson.fromJson(sessionJson, BlockSession::class.java)
                 if (session != null && System.currentTimeMillis() > session.endTime) {
-                    android.util.Log.d("PreferencesManager", "Clearing expired session in init")
                     clearBlockSession()
                 }
             }
-        } catch (e: Exception) {
-            android.util.Log.e("PreferencesManager", "Error checking session in init", e)
+        } catch (_: Exception) {
         }
     }
 }

@@ -39,12 +39,9 @@ class SessionWidget : AppWidgetProvider() {
             appWidgetManager: AppWidgetManager,
             appWidgetId: Int
         ) {
-            android.util.Log.d("SessionWidget", "Updating widget $appWidgetId")
             val prefsManager = PreferencesManager(context)
             val usageStatsHelper = UsageStatsHelper(context)
             val session = prefsManager.getBlockSession()
-
-            android.util.Log.d("SessionWidget", "Session: ${session != null}, Active: ${session?.isActive}, EndTime: ${session?.endTime}")
 
             val views = RemoteViews(context.packageName, R.layout.widget_session)
 

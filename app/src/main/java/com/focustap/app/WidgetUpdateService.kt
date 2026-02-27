@@ -14,12 +14,9 @@ class WidgetUpdateService : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_UPDATE_WIDGET) {
-            android.util.Log.d("WidgetUpdateService", "Updating widgets...")
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val componentName = ComponentName(context, SessionWidget::class.java)
             val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
-
-            android.util.Log.d("WidgetUpdateService", "Found ${appWidgetIds.size} widget(s)")
 
             if (appWidgetIds.isNotEmpty()) {
                 for (appWidgetId in appWidgetIds) {
@@ -28,7 +25,6 @@ class WidgetUpdateService : BroadcastReceiver() {
                 // Reschedule next update
                 scheduleNextUpdate(context)
             } else {
-                android.util.Log.d("WidgetUpdateService", "No widgets found, stopping updates")
                 stopUpdates(context)
             }
         }
@@ -62,9 +58,7 @@ class WidgetUpdateService : BroadcastReceiver() {
                         pendingIntent
                     )
                 }
-                android.util.Log.d("WidgetUpdateService", "Scheduled next update in 5 seconds")
             } catch (e: Exception) {
-                android.util.Log.e("WidgetUpdateService", "Failed to schedule alarm: ${e.message}", e)
                 // Fallback to regular set
                 try {
                     alarmManager.set(
@@ -72,14 +66,12 @@ class WidgetUpdateService : BroadcastReceiver() {
                         SystemClock.elapsedRealtime() + 5000,
                         pendingIntent
                     )
-                } catch (e2: Exception) {
-                    android.util.Log.e("WidgetUpdateService", "Fallback also failed", e2)
+                } catch (_: Exception) {
                 }
             }
         }
 
         fun startUpdates(context: Context) {
-            android.util.Log.d("WidgetUpdateService", "Starting widget updates")
             // Trigger immediate update first
             updateWidgets(context)
             // Then schedule future updates
