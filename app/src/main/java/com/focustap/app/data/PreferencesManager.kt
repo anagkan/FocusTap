@@ -2,10 +2,11 @@ package com.focustap.app.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.focustap.app.utils.ProtectedApps
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 
-class PreferencesManager(context: Context) {
+class PreferencesManager(private val context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("FocusTap", Context.MODE_PRIVATE)
     private val gson = Gson()
@@ -15,7 +16,9 @@ class PreferencesManager(context: Context) {
     }
 
     fun getBlockedApps(): Set<String> {
-        return prefs.getStringSet("blocked_apps", emptySet()) ?: emptySet()
+        val savedApps = prefs.getStringSet("blocked_apps", emptySet()) ?: emptySet()
+        // Selections saved by older versions may include apps that are now protected
+        return savedApps - ProtectedApps.getPackages(context)
     }
 
     fun saveBlockSession(session: BlockSession?) {
@@ -34,6 +37,15 @@ class PreferencesManager(context: Context) {
         } catch (e: Exception) {
             null
         }
+    }
+
+    /** Starts the session's only break. Returns false if there is no session or it was already used. */
+    fun startBreak(): Boolean {
+        val now = System.currentTimeMillis()
+        val session = getBlockSession() ?: return false
+        if (!session.isActive || now >= session.endTime || session.isBreakUsed) return false
+        saveBlockSession(session.copy(breakEndTime = now + BlockSession.BREAK_DURATION_MS))
+        return true
     }
 
     fun clearBlockSession() {

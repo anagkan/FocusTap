@@ -8,11 +8,12 @@ At some point during October/November 2025, I was getting a lot of ads for produ
 
 ## Features
 
-- **App Blocking** — Select apps to block, start a session, and FocusTap intercepts launches via an Accessibility Service, replacing them with a block screen
+- **App Blocking** — Select apps to block, start a session, and FocusTap intercepts launches via an Accessibility Service, replacing them with a block screen. Phone, Settings, emergency and home screen apps can't be blocked, so you can't lock yourself out of your phone
 - **Hard Mode (NFC)** — Sessions longer than 24 hours activate Hard Mode, which can only be unlocked by tapping a registered NFC card
+- **Emergency Break** — Once per session, unblock everything for 15 minutes; blocking then resumes automatically, even if a blocked app is still open
 - **Usage Statistics** — The block screen shows real-time stats: how many times you opened the blocked app today, total screen time, and per-app screen time
 - **Motivational Messages** — Randomized messages appear on the block screen; choose from 10 built-in messages, write your own, or use both
-- **Home Screen Widget** — A 2×1 widget displays session status, time remaining, and blocked app count, updating every 5 seconds during active sessions
+- **Home Screen Widget** — A 2×1 widget displays session status, time remaining, and blocked app count, with a live countdown during active sessions
 - **NFC Card Management** — Register multiple NFC cards with custom names; any registered card can unlock Hard Mode
 
 ## Permissions
@@ -26,7 +27,6 @@ FocusTap requires several sensitive permissions to function:
 | **Display over other apps** (`SYSTEM_ALERT_WINDOW`) | Shows the block screen overlay when a blocked app is opened |
 | **Query all packages** (`QUERY_ALL_PACKAGES`) | Lists installed apps so you can choose which ones to block |
 | **NFC** | Reads NFC tags for Hard Mode unlocking and card registration |
-| **Exact alarms** (`SCHEDULE_EXACT_ALARM`) | Keeps the home screen widget updated on schedule |
 
 ## Tech Stack
 
