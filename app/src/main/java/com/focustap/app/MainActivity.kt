@@ -21,7 +21,9 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Home
@@ -54,6 +56,7 @@ import com.focustap.app.data.BlockSession
 import com.focustap.app.data.NfcCard
 import com.focustap.app.data.PreferencesManager
 import com.focustap.app.ui.AppSelectionScreen
+import com.focustap.app.ui.BreakDialog
 import com.focustap.app.ui.IntroductionScreen
 import com.focustap.app.ui.MotivationalMessagesScreen
 import com.focustap.app.ui.NfcCardsScreen
@@ -90,31 +93,12 @@ class MainActivity : ComponentActivity() {
 
         prefsManager = PreferencesManager(this)
 
-        // Clear any expired or orphaned sessions on startup
+        // Only an expired session is cleared on startup. A running session must survive a missing
+        // NFC card or a disabled accessibility service; MainScreen warns when blocking is off.
         val session = prefsManager.getBlockSession()
-        val hasCards = prefsManager.isTagRegistered()
-
-        // If no cards registered but there's any data (session, messages, etc), clear everything
-        if (!hasCards) {
-            if (session != null) {
-                prefsManager.clearBlockSession()
-                WidgetUpdateService.updateWidgets(this)
-            }
-        } else if (session != null) {
-            val isServiceEnabled = isAccessibilityServiceEnabled()
-
-            if (System.currentTimeMillis() > session.endTime) {
-                prefsManager.clearBlockSession()
-                WidgetUpdateService.updateWidgets(this)
-            } else if (session.isActive && !isServiceEnabled) {
-                prefsManager.clearBlockSession()
-                WidgetUpdateService.updateWidgets(this)
-                Toast.makeText(
-                    this,
-                    "⚠️ Session cleared: Accessibility service was disabled",
-                    Toast.LENGTH_LONG
-                ).show()
-            }
+        if (session != null && System.currentTimeMillis() > session.endTime) {
+            prefsManager.clearBlockSession()
+            WidgetUpdateService.updateWidgets(this)
         }
 
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
@@ -194,6 +178,14 @@ class MainActivity : ComponentActivity() {
         if (tagId == null) {
             Toast.makeText(this, "Unable to read NFC tag", Toast.LENGTH_SHORT).show()
             return
+        }
+
+        // A new card must not become a way out of a running session. Drop the registration and
+        // treat this as a normal tap, so an already registered card still works.
+        if (isWaitingForNfcRegistration && !canRegisterCard()) {
+            isWaitingForNfcRegistration = false
+            pendingCardName = null
+            showRegisterDialogState.value = false
         }
 
         // Check if we're waiting for NFC card registration
@@ -291,6 +283,13 @@ class MainActivity : ComponentActivity() {
         showDurationDialogState.value = true
     }
 
+    /** During a session, only a first card may be registered: without one, Hard Mode can't be ended. */
+    private fun canRegisterCard(): Boolean {
+        val session = prefsManager.getBlockSession()
+        val hasActiveSession = session != null && session.isActive && System.currentTimeMillis() < session.endTime
+        return !hasActiveSession || !prefsManager.isTagRegistered()
+    }
+
     private fun startBlockSession(durationMillis: Long) {
         val blockedApps = prefsManager.getBlockedApps()
         val endTime = System.currentTimeMillis() + durationMillis
@@ -330,6 +329,7 @@ class MainActivity : ComponentActivity() {
         var showRegisterDialog by showRegisterDialogState
         var showUnregisterDialog by remember { mutableStateOf(false) }
         var showDurationDialog by showDurationDialogState
+        var showBreakDialog by remember { mutableStateOf(false) }
         var showDuplicateCardDialog by showDuplicateCardDialogState
         val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
         val scope = rememberCoroutineScope()
@@ -344,9 +344,17 @@ class MainActivity : ComponentActivity() {
 
             IntroductionScreen(
                 onRegisterCard = {
-                    showRegisterDialog = true
-                    pendingCardName = null
-                    isWaitingForNfcRegistration = true
+                    if (canRegisterCard()) {
+                        showRegisterDialog = true
+                        pendingCardName = null
+                        isWaitingForNfcRegistration = true
+                    } else {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "You can't add cards during an active session",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 },
                 onFinish = {
                     if (showIntroduction) {
@@ -708,6 +716,7 @@ class MainActivity : ComponentActivity() {
                     if (currentSession != null && currentSession.isActive && System.currentTimeMillis() < currentSession.endTime) {
                         val updatedSession = currentSession.copy(blockedApps = selectedApps)
                         prefsManager.saveBlockSession(updatedSession)
+                        WidgetUpdateService.updateWidgets(this@MainActivity)
                     }
 
                     showAppSelection = false
@@ -720,40 +729,14 @@ class MainActivity : ComponentActivity() {
                 color = MaterialTheme.colorScheme.background
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    // Menu button in top-left
-                    IconButton(
-                        onClick = { scope.launch { drawerState.open() } },
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(16.dp)
-                            .systemBarsPadding()
-                    ) {
-                        Icon(
-                            Icons.Default.Menu,
-                            contentDescription = "Menu",
-                            tint = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
-
-                    // Tips button in top-right
-                    IconButton(
-                        onClick = { showTips = true },
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(16.dp)
-                            .systemBarsPadding()
-                    ) {
-                        Text(
-                            text = "💡",
-                            fontSize = 24.sp
-                        )
-                    }
-
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(24.dp)
-                            .systemBarsPadding(),
+                            .systemBarsPadding()
+                            // Keep scrolled content below the menu and tips buttons
+                            .padding(top = 64.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -975,8 +958,14 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.padding(bottom = 8.dp)
                                 )
                                 Text(
-                                    text = "${currentSession.blockedApps.size} apps blocked",
+                                    text = if (currentSession.isOnBreak(currentTime)) {
+                                        "☕ On break. Blocking resumes in " +
+                                            formatRemainingTime(currentSession.breakEndTime - currentTime)
+                                    } else {
+                                        "${currentSession.blockedApps.size} apps blocked"
+                                    },
                                     fontSize = 16.sp,
+                                    textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(bottom = 16.dp)
                                 )
 
@@ -1003,6 +992,12 @@ class MainActivity : ComponentActivity() {
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
                                         }
+                                    }
+                                }
+
+                                if (!currentSession.isBreakUsed) {
+                                    TextButton(onClick = { showBreakDialog = true }) {
+                                        Text("Emergency Break (${BlockSession.BREAK_MINUTES} min, once per session)")
                                     }
                                 }
                             }
@@ -1071,6 +1066,36 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+
+                    // The buttons come after the scrolling column so that they still receive taps
+                    // Menu button in top-left
+                    IconButton(
+                        onClick = { scope.launch { drawerState.open() } },
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(16.dp)
+                            .systemBarsPadding()
+                    ) {
+                        Icon(
+                            Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+
+                    // Tips button in top-right
+                    IconButton(
+                        onClick = { showTips = true },
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(16.dp)
+                            .systemBarsPadding()
+                    ) {
+                        Text(
+                            text = "💡",
+                            fontSize = 24.sp
+                        )
+                    }
                 }
             }
         }
@@ -1272,9 +1297,23 @@ class MainActivity : ComponentActivity() {
             )
         }
 
+        if (showBreakDialog) {
+            BreakDialog(
+                onConfirm = {
+                    showBreakDialog = false
+                    if (prefsManager.startBreak()) {
+                        uiRefreshTrigger.value++
+                        WidgetUpdateService.updateWidgets(this@MainActivity)
+                    }
+                },
+                onDismiss = { showBreakDialog = false }
+            )
+        }
+
         // Time Picker Dialog
         if (showDurationDialog) {
             TimePickerDialog(
+                isHardModeAvailable = isTagRegistered,
                 onDurationSelected = { hours, minutes ->
                     val durationMillis = (hours * 60L * 60L * 1000L) + (minutes * 60L * 1000L)
                     if (durationMillis > 0) {
@@ -1358,6 +1397,7 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     fun TimePickerDialog(
+        isHardModeAvailable: Boolean,
         onDurationSelected: (hours: Int, minutes: Int) -> Unit,
         onDismiss: () -> Unit
     ) {
@@ -1474,12 +1514,22 @@ class MainActivity : ComponentActivity() {
                             // Hard Mode: Set duration to max value (basically unlimited)
                             onDurationSelected(999, 59) // 999 hours 59 minutes
                         },
+                        // Only an NFC card can end Hard Mode, so don't start it without one
+                        enabled = isHardModeAvailable,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         )
                     ) {
                         Text("🔥 Hard Mode (Until NFC Tap)", fontWeight = FontWeight.Bold)
+                    }
+
+                    if (!isHardModeAvailable) {
+                        Text(
+                            text = "Register an NFC card to use Hard Mode",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))

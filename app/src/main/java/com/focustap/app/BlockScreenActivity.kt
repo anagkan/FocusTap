@@ -9,6 +9,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,7 +21,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import com.focustap.app.data.BlockSession
 import com.focustap.app.data.PreferencesManager
+import com.focustap.app.ui.BreakDialog
 import com.focustap.app.ui.theme.FocusTapTheme
 import com.focustap.app.utils.UsageStatsHelper
 import kotlin.random.Random
@@ -43,7 +47,8 @@ class BlockScreenActivity : ComponentActivity() {
         sessionCheckRunnable = object : Runnable {
             override fun run() {
                 val session = prefsManager.getBlockSession()
-                if (session == null || !session.isActive || System.currentTimeMillis() > session.endTime) {
+                if (session == null || !session.isActive || System.currentTimeMillis() > session.endTime ||
+                    session.isOnBreak(System.currentTimeMillis())) {
                     finish()
                 } else {
                     // Check again in 500ms
@@ -147,6 +152,20 @@ class BlockScreenActivity : ComponentActivity() {
             "0m"
         }
 
+        var showBreakDialog by remember { mutableStateOf(false) }
+        if (showBreakDialog) {
+            BreakDialog(
+                onConfirm = {
+                    showBreakDialog = false
+                    if (prefsManager.startBreak()) {
+                        WidgetUpdateService.updateWidgets(this@BlockScreenActivity)
+                        finish()
+                    }
+                },
+                onDismiss = { showBreakDialog = false }
+            )
+        }
+
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
@@ -154,6 +173,7 @@ class BlockScreenActivity : ComponentActivity() {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -301,6 +321,15 @@ class BlockScreenActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Go Back")
+                }
+
+                if (session != null && !session.isBreakUsed) {
+                    TextButton(
+                        onClick = { showBreakDialog = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Emergency Break (${BlockSession.BREAK_MINUTES} min, once per session)")
+                    }
                 }
             }
         }

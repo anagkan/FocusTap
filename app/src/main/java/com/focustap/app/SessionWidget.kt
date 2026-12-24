@@ -5,9 +5,10 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import android.view.View
 import android.widget.RemoteViews
 import com.focustap.app.data.PreferencesManager
-import com.focustap.app.utils.UsageStatsHelper
 
 class SessionWidget : AppWidgetProvider() {
 
@@ -16,21 +17,12 @@ class SessionWidget : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
-        for (appWidgetId in appWidgetIds) {
-            updateAppWidget(context, appWidgetManager, appWidgetId)
-        }
-        // Ensure updates are running
-        WidgetUpdateService.startUpdates(context)
-    }
-
-    override fun onEnabled(context: Context) {
-        // Start periodic updates
-        WidgetUpdateService.startUpdates(context)
+        // Redraws every widget and schedules the next update
+        WidgetUpdateService.updateWidgets(context)
     }
 
     override fun onDisabled(context: Context) {
-        // Stop periodic updates
-        WidgetUpdateService.stopUpdates(context)
+        WidgetUpdateService.cancelScheduledUpdate(context)
     }
 
     companion object {
@@ -40,7 +32,6 @@ class SessionWidget : AppWidgetProvider() {
             appWidgetId: Int
         ) {
             val prefsManager = PreferencesManager(context)
-            val usageStatsHelper = UsageStatsHelper(context)
             val session = prefsManager.getBlockSession()
 
             val views = RemoteViews(context.packageName, R.layout.widget_session)
@@ -50,18 +41,21 @@ class SessionWidget : AppWidgetProvider() {
                 val remaining = session.endTime - System.currentTimeMillis()
                 val isHardMode = remaining > 24L * 60 * 60 * 1000
 
-                if (isHardMode) {
+                if (session.isOnBreak(System.currentTimeMillis())) {
+                    views.setTextViewText(R.id.widget_title, "☕ On Break")
+                    views.showCountdown(session.breakEndTime - System.currentTimeMillis())
+                } else if (isHardMode) {
                     views.setTextViewText(R.id.widget_title, "🔥 Hard Mode Active")
-                    views.setTextViewText(R.id.widget_time, "∞")
+                    views.showText("∞")
                 } else {
                     views.setTextViewText(R.id.widget_title, "✋ Session Active")
-                    views.setTextViewText(R.id.widget_time, usageStatsHelper.formatTime(remaining))
+                    views.showCountdown(remaining)
                 }
                 views.setTextViewText(R.id.widget_apps, "${session.blockedApps.size} apps blocked")
             } else {
                 // No active session
                 views.setTextViewText(R.id.widget_title, "✋ FocusTap")
-                views.setTextViewText(R.id.widget_time, "No active session")
+                views.showText("No active session")
                 views.setTextViewText(R.id.widget_apps, "Tap to start")
             }
 
@@ -74,6 +68,23 @@ class SessionWidget : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_container, pendingIntent)
 
             appWidgetManager.updateAppWidget(appWidgetId, views)
+        }
+
+        private fun RemoteViews.showText(text: String) {
+            setTextViewText(R.id.widget_time, text)
+            setViewVisibility(R.id.widget_time, View.VISIBLE)
+            setViewVisibility(R.id.widget_countdown, View.GONE)
+            setChronometer(R.id.widget_countdown, 0, null, false)
+        }
+
+        /** Android draws the ticking countdown itself, so it needs no further updates. */
+        private fun RemoteViews.showCountdown(remainingMillis: Long) {
+            setChronometerCountDown(R.id.widget_countdown, true)
+            setChronometer(
+                R.id.widget_countdown, SystemClock.elapsedRealtime() + remainingMillis, null, true
+            )
+            setViewVisibility(R.id.widget_countdown, View.VISIBLE)
+            setViewVisibility(R.id.widget_time, View.GONE)
         }
     }
 }

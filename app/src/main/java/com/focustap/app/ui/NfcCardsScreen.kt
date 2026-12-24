@@ -91,7 +91,11 @@ fun NfcCardsScreen(
                             modifier = Modifier.padding(end = 8.dp)
                         )
                         Text(
-                            text = "Cannot delete cards during active session",
+                            text = if (localCards.isEmpty()) {
+                                "You can register one card during this session"
+                            } else {
+                                "Cannot add or delete cards during active session"
+                            },
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -102,6 +106,7 @@ fun NfcCardsScreen(
             // Add card button
             Button(
                 onClick = { showRegisterDialog = true },
+                enabled = !hasActiveSession || localCards.isEmpty(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)

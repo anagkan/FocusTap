@@ -33,6 +33,19 @@
         android:maxLines="1"
         android:ellipsize="end" />
 
+    <Chronometer
+        android:id="@+id/widget_countdown"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:countDown="true"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:textColor="#FFFFFF"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:maxLines="1"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/widget_apps"
         android:layout_width="wrap_content"

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.focustap.app.data.BlockedApp
+import com.focustap.app.utils.ProtectedApps
 
 @Composable
 fun AppSelectionScreen(
@@ -64,7 +65,9 @@ fun AppSelectionScreen(
                     totalTime / 7 // Average daily usage
                 }
 
+            val protectedApps = ProtectedApps.getPackages(context)
             val apps = packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                .filter { it.packageName !in protectedApps }
                 .filter { appInfo ->
                     // Only show apps that have a launcher icon (user-facing apps)
                     val launchIntent = packageManager.getLaunchIntentForPackage(appInfo.packageName)
@@ -138,6 +141,13 @@ fun AppSelectionScreen(
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(bottom = 4.dp)
+            )
+
+            Text(
+                text = "Phone, Settings, emergency and home screen apps can't be blocked.",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
 
